@@ -1,0 +1,247 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model users {
+  id        String   @id @default(uuid_generate_v4())
+  name      String
+  email     String   @unique
+  password_hash String
+  role_id   Int?
+  coach_id  String?
+  created_at DateTime @default(now())
+
+  // Relaciones
+  role      roles?   @relation(fields: [role_id], references: [id])
+  coach     users?   @relation(name: "UserToCoach", fields: [coach_id], references: [id])
+  clients   users[]  @relation(name: "UserToCoach", references: [coach_id])
+
+  clients_profile clients_profile?
+  client_assessments client_assessments[]
+  exercise_progress exercise_progress[]
+  workout_sessions workout_sessions[]
+  shared_exercises shared_exercises[]
+  shared_plans shared_plans[]
+  subscriptions subscriptions[]
+}
+
+model roles {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  description String?
+  is_paid     Boolean   @default(false)
+  created_at  DateTime  @default(now())
+
+  users       users[]
+}
+
+model clients_profile {
+  user_id             String   @id
+  height              Float?
+  weight              Float?
+  neck                Float?
+  waist               Float?
+  hip                 Float?
+  bodyfat_percentage  Float?
+  bmi                 Float?
+  goals               Json?
+  injuries            Json?
+  medical_notes       String?
+  created_at          DateTime @default(now())
+
+  user                users    @relation(fields: [user_id], references: [id])
+}
+
+model client_assessments {
+  id                   Int       @id @default(autoincrement())
+  clientId             String
+  date                 DateTime  @default(now())
+  height               Float?
+  weight               Float?
+  neck                 Float?
+  waist                Float?
+  hip                  Float?
+  bodyfatPercentage    Float?
+  bmi                  Float?
+  flexibilityTestScore Float?
+  strengthTestScore    Int?
+  enduranceTestTime    String?
+  notes                String?
+  createdAt            DateTime  @default(now())
+
+  client               users     @relation(fields: [clientId], references: [id])
+}
+
+model muscle_groups {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  exercises exercises[]
+}
+
+model movement_types {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  exercises exercises[]
+}
+
+model equipment {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  exercises exercises[]
+}
+
+model positions {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  exercises exercises[]
+}
+
+model contraction_types {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+  exercises exercises[]
+}
+
+model exercise_categories {
+  id           Int       @id @default(autoincrement())
+  name         String
+  displacement Boolean   @default(false)
+  metabolic_type String?
+  exercises    exercises[]
+}
+
+model exercises {
+  id                  Int       @id @default(autoincrement())
+  name                String
+  short_name          String?
+  description         String?
+  coach_id            String?   @relation(fields: [coach], references: [id])
+  category_id         Int?
+  movement_type_id    Int?
+  muscle_group_id     Int?
+  equipment_id        Int?
+  position_id         Int?
+  contraction_type_id Int?
+  type                String?
+  crossfit_variant    Json?
+  created_at          DateTime  @default(now())
+  updated_at          DateTime  @updatedAt
+
+  // Relaciones
+  coach               users?    @relation(fields: [coach_id], references: [id])
+  category            exercise_categories?    @relation(fields: [category_id], references: [id])
+  movementType        movement_types?         @relation(fields: [movement_type_id], references: [id])
+  muscleGroup         muscle_groups?          @relation(fields: [muscle_group_id], references: [id])
+  equipment           equipment?              @relation(fields: [equipment_id], references: [id])
+  position            positions?              @relation(fields: [position_id], references: [id])
+  contractionType     contraction_types?      @relation(fields: [contraction_type_id], references: [id])
+  plan_versions       plan_versions[]
+  workout_exercises   workout_exercises[]
+}
+
+model plans {
+  id              Int       @id @default(autoincrement())
+  name            String
+  coach_id        String?   @relation(fields: [coach], references: [id])
+  duration_weeks  Int?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  coach           users?    @relation(fields: [coach_id], references: [id])
+  versions        plan_versions[]
+  sessions        workout_sessions[]
+}
+
+model plan_versions {
+  id              Int       @id @default(autoincrement())
+  plan_id         Int       @relation(fields: [plan], references: [id])
+  version_number  Int
+  data            Json
+  created_at      DateTime  @default(now())
+
+  plan            plans     @relation(references: [id])
+}
+
+model workout_sessions {
+  id         Int       @id @default(autoincrement())
+  plan_id    Int?
+  client_id  String?
+  date       DateTime
+  completed  Boolean     @default(false)
+  notes      String?
+
+  plan       plans?      @relation(fields: [plan_id], references: [id])
+  client     users?      @relation(fields: [client_id], references: [id])
+  exercises  workout_exercises[]
+}
+
+model workout_exercises {
+  id               Int      @id @default(autoincrement())
+  session_id       Int      @relation(fields: [session], references: [id])
+  exercise_id      Int      @relation(fields: [exercise], references: [id])
+  sets_planned     Int?
+  reps_planned     String?
+  weight_planned   String?
+  rest_between_sets String?
+  sets_done        Int?
+  reps_done        Json?
+  weight_used      String?
+  time_spent       String?
+  reps_in_time     Int?
+
+  session          workout_sessions @relation(references: [id])
+  exercise         exercises @relation(references: [id])
+}
+
+model exercise_progress {
+  id                Int      @id @default(autoincrement())
+  client_id         String   @relation(fields: [client], references: [id])
+  exercise_id       Int      @relation(fields: [exercise], references: [id])
+  max_weight_lifted Float?
+  last_weight_used  Float?
+  last_session_date DateTime?
+
+  client            users     @relation(references: [id])
+  exercise          exercises @relation(references: [id])
+}
+
+model shared_exercises {
+  id          Int     @id @default(autoincrement())
+  exercise_id Int     @relation(fields: [exercise], references: [id])
+  coach_id    String  @relation(fields: [coach], references: [id])
+  can_edit    Boolean @default(false)
+
+  exercise    exercises @relation(references: [id])
+  coach       users     @relation(references: [id])
+}
+
+model shared_plans {
+  id      Int     @id @default(autoincrement())
+  plan_id Int     @relation(fields: [plan], references: [id])
+  coach_id String  @relation(fields: [coach], references: [id])
+  can_edit Boolean @default(false)
+
+  plan    plans   @relation(references: [id])
+  coach   users   @relation(references: [id])
+}
+
+model subscriptions {
+  id                   Int      @id @default(autoincrement())
+  user_id              String   @relation(fields: [user], references: [id])
+  plan_id              Int      @relation(fields: [role], references: [id])
+  start_date           DateTime
+  end_date             DateTime?
+  status               String
+  payment_method       String?
+  created_at           DateTime  @default(now())
+
+  user                 users    @relation(references: [id])
+  role                 roles    @relation(references: [id])
+}
